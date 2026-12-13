@@ -7,4 +7,4 @@ architectures = "any"       # the default set
 suites = ["trixie", "forky", "sid"]
 
 [exceptions]
-PKG-SUITES = "no raspbian-trixie or raspbian-forky: apt-repo-action's build-deb can only build in debian:<suite> images, and has no Raspbian root file system yet (its compliance-plan.md, section 3.2). 64-bit Raspberry Pi OS uses the Debian arm64 builds."
+PKG-SUITES = "no raspbian-trixie or raspbian-forky yet: build-deb can build them now, but nobody has asked for them or tested dnsmasq there. 64-bit Raspberry Pi OS uses the Debian arm64 builds."

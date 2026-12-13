@@ -60,8 +60,10 @@ is still applied by the build, as Debian applies it.
 
 Other branches with changes of ours (`mithro/lease-aware-dns`,
 `mithro/pin-wildcard`, `mithro/auth-sec-servers-segfault`) are not in this
-build. The segfault fix and the `OPT_LOG_ONLY_FAILED` fix they carry are
-upstream now.
+build. Two fixes they carry are upstream since 2.93: the mangled NS answers
+(or crash) with `--auth-sec-servers`, which ten64's `2.92-1+welland2`
+patched, is ca30c826 (the install test's `ns` checks it), and
+`OPT_LOG_ONLY_FAILED` is defined since 8fa68a6e.
 
 ## Versions
 
