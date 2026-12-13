@@ -8,9 +8,18 @@
 # 3. Our patch works: a zone far larger than one 64 KB DNS message transfers
 #    completely over AXFR. Stock dnsmasq fails this; see packaging/README.md.
 # 4. --dump-config (ours) prints a configuration that dnsmasq reads back.
+# 5. NS queries are answered with --auth-sec-servers and no interface in
+#    --auth-server. We patched that until upstream's ca30c826 (2.93) fixed it.
+#
+# From the environment:
+#   DEBS   the directory of .debs to install (/debs), or "apt": whatever the
+#          container's own apt sources offer. That tests a published
+#          repository, or Debian's unpatched package, which must fail 3 and 4.
+#   TESTS  which tests to run: "axfr dump-config ns", all of them, by default.
 set -eu
 
 DEBS=${DEBS:-/debs}
+TESTS=${TESTS:-axfr dump-config ns}
 RECORDS=5000
 PORT=5353
 ZONE=axfr.test
@@ -25,9 +34,20 @@ if [ -e /apt-sources/install.sh ]; then sh /apt-sources/install.sh; fi
 apt-get update
 apt-get install -y --no-install-recommends bind9-dnsutils
 
+install() {
+    if [ "$DEBS" = apt ]; then
+        apt-get install -y --no-install-recommends "$@"
+        return
+    fi
+    for pkg in "$@"; do
+        shift
+        set -- "$@" "$DEBS/${pkg}"_*.deb
+    done
+    apt-get install -y --no-install-recommends "$@"
+}
+
 echo "== dnsmasq, dnsmasq-base, dnsmasq-utils"
-apt-get install -y --no-install-recommends \
-    "$DEBS"/dnsmasq_*.deb "$DEBS"/dnsmasq-base_*.deb "$DEBS"/dnsmasq-utils_*.deb
+install dnsmasq dnsmasq-base dnsmasq-utils
 dpkg-query -W 'dnsmasq*'
 dnsmasq --version
 
@@ -108,14 +128,56 @@ CONF
     rm -rf "$dir"
 }
 
-axfr_test
-dump_config_test
+ns_test() {
+    dir=$(mktemp -d)
+    dnsmasq --keep-in-foreground --user=root --pid-file= --conf-file=/dev/null \
+        --port="$PORT" --listen-address=127.0.0.1 --bind-interfaces \
+        --no-hosts --no-resolv --host-record="www.$ZONE,10.0.0.1" \
+        --auth-server="ns1.$ZONE" --auth-sec-servers="ns2.$ZONE" --auth-zone="$ZONE" \
+        --log-facility="$dir/log" &
+    pid=$!
+    n=0
+    until dig +short +time=1 +tries=1 -p "$PORT" @127.0.0.1 A "www.$ZONE" | grep -qx 10.0.0.1; do
+        n=$((n + 1))
+        if [ "$n" -ge 30 ]; then
+            echo "dnsmasq didn't answer on port $PORT" >&2
+            cat "$dir/log" >&2
+            exit 1
+        fi
+        sleep 1
+    done
+    dig +time=5 +tries=1 -p "$PORT" @127.0.0.1 NS "$ZONE" > "$dir/ns" || true
+    cat "$dir/ns"
+    if ! grep -qE "^$ZONE\.[[:space:]].*[[:space:]]NS[[:space:]]+ns2\.$ZONE\.\$" "$dir/ns"; then
+        echo "the NS answer lacks ns2.$ZONE" >&2
+        exit 1
+    fi
+    if ! kill "$pid"; then
+        echo "dnsmasq died answering an NS query" >&2
+        exit 1
+    fi
+    wait "$pid" || true
+    rm -rf "$dir"
+}
+
+run_tests() {
+    for t in $TESTS; do
+        echo "== test: $t"
+        case "$t" in
+            axfr) axfr_test ;;
+            dump-config) dump_config_test ;;
+            ns) ns_test ;;
+            *) echo "unknown test: $t" >&2; exit 1 ;;
+        esac
+    done
+}
+
+run_tests
 
 echo "== dnsmasq-base-lua (replaces dnsmasq-base)"
-apt-get install -y --no-install-recommends "$DEBS"/dnsmasq-base-lua_*.deb
+install dnsmasq-base-lua
 dpkg-query -W 'dnsmasq*'
 dnsmasq --version | grep -i 'lua'
-axfr_test
-dump_config_test
+run_tests
 
 echo "install test passed"
