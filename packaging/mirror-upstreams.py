@@ -10,7 +10,8 @@ The build follows two branches that packaging/sync-upstream.py merges, and
 those only ever fast-forward. `upstream` is never written here.
 `dnsmasq-debian/kelley/master` is, but if its source rewrote it, it is left
 as it was and the run fails: moving it would hide the rewrite from
-sync-upstream.py, which compares the source with it.
+sync-upstream.py, which compares the source with it. The same goes for
+dnsmasq's release tags, `v[0-9]*`, which the packages' versions come from.
 
     source                                            branches -> here
     https://thekelleys.org.uk/git/dnsmasq.git         refs/heads/<b>          -> <b>
@@ -64,6 +65,8 @@ OURS = ["packaging", "upstream", "github-actions", "sync/*", "convention/*",
         "mithro/*", "dnsmasq-debian/mithro/*"]
 # The branch sync-upstream.py merges from and also pushes: fast-forward only.
 FAST_FORWARD = ["dnsmasq-debian/kelley/master"]
+# The release tags that the packages' versions come from: never moved.
+RELEASE_TAGS = "refs/tags/v[0-9]*"
 FETCHED = "refs/mirror"
 RECORDS = "refs/mirrored/"
 PUSH_BATCH = 100
@@ -165,8 +168,16 @@ def plan(want: dict[str, tuple[str, str]], have: dict[str, str]) -> tuple[dict[s
     for dst, (sha, fetched) in sorted(want.items()):
         now = have.get(dst)
         if not dst.startswith("refs/heads/"):
-            if now != sha:
+            if now == sha:
+                continue
+            if not fnmatch.fnmatchcase(dst, RELEASE_TAGS):
                 pushes[dst] = [f"+{fetched}:{dst}"]
+            elif now:
+                errors.append(f"{dst[len('refs/tags/'):]}: its source moved this release tag, from "
+                              f"{now[:12]} to {sha[:12]}. Left as it was; decide by hand what to "
+                              "do (packaging/README.md, \"Mirrors\").")
+            else:
+                pushes[dst] = [f"{fetched}:{dst}"]
             continue
         branch = dst[len("refs/heads/"):]
         if branch in FAST_FORWARD:

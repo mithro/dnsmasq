@@ -162,7 +162,7 @@ this one (`packaging/mirror-upstreams.py` has the full mapping):
 All their tags are copied as they are (`v*`, `debian/*`, `upstream/*`,
 `archive/*`). The mirrors follow their sources even when a source rewrites
 a branch or moves a tag, and nothing is deleted when a source deletes
-something. Two things stop them, and fail the run:
+something. Three things stop them, and fail the run:
 
 - *The source rewrote `dnsmasq-debian/kelley/master`*, which is what "Merge
   Debian packaging" merges. Neither workflow moves it then, whichever runs
@@ -170,6 +170,12 @@ something. Two things stop them, and fail the run:
   commits in the message). To accept it, move the branch by hand, and expect
   the next "Merge Debian packaging" to conflict, since `packaging` has the
   old history.
+- *Upstream moved a release tag* (`v[0-9]*`). Versions are made from those,
+  so ours stays where it was, and "Sync upstream" merges nothing meanwhile,
+  whichever runs first. To accept the new one, move the tag here by hand.
+  If that puts the release on another commit, check first what
+  apt-repo-action's `scripts/deb-version.py` then says: a version must never
+  go down.
 - *A source has a branch with the name of one that the mirror didn't make*,
   or that somebody has pushed to since. `refs/mirrored/<branch>` records
   what the mirror last pushed, and a branch that isn't at its record is left

@@ -16,7 +16,8 @@ follows:
 For each:
 1. Fetch the source's branch and fast-forward our mirror branch to it. A
    source whose history was rewritten (not a fast-forward) stops the run:
-   the mirror only ever fast-forwards.
+   the mirror only ever fast-forwards. So does a release tag (`v[0-9]*`)
+   that upstream moved, since the packages' versions come from those.
 2. If `packaging` already contains it, stop.
 3. Otherwise bring the sync branch up to date with `packaging`, merge the
    mirror into it with the pull request's title as the commit message, and
@@ -36,6 +37,7 @@ Needs git and gh (GH_TOKEN), and a checkout with full history.
 from __future__ import annotations
 
 import argparse
+import fnmatch
 import json
 import re
 import subprocess
@@ -59,6 +61,8 @@ SOURCES = {
         "tags": False,
     },
 }
+# The release tags that the packages' versions come from.
+RELEASE_TAGS = "v[0-9]*"
 
 
 def run(*cmd: str, check: bool = True) -> subprocess.CompletedProcess:
@@ -90,6 +94,29 @@ def is_ancestor(a: str, b: str) -> bool:
     return run("git", "merge-base", "--is-ancestor", a, b, check=False).returncode == 0
 
 
+def tags_under(prefix: str) -> dict[str, str]:
+    """tag name -> object, for the refs under prefix."""
+    lines = subprocess.run(["git", "for-each-ref", "--format=%(objectname) %(refname)", prefix],
+                           capture_output=True, text=True, check=True).stdout.splitlines()
+    return {ref[len(prefix):]: sha for sha, ref in (line.split() for line in lines)}
+
+
+def check_tags(prefix: str, url: str) -> list[str]:
+    """Stop if a release tag fetched to prefix isn't where ours is; return the
+    names of those we don't have yet, now tagged here too."""
+    theirs, ours = tags_under(prefix), tags_under("refs/tags/")
+    releases = {tag: sha for tag, sha in theirs.items() if fnmatch.fnmatchcase(tag, RELEASE_TAGS)}
+    moved = [f"{tag} from {ours[tag][:12]} to {sha[:12]}" for tag, sha in releases.items()
+             if ours.get(tag, sha) != sha]
+    if moved:
+        fail(f"{url} moved release tags: {', '.join(moved)}. Nothing was pushed; decide by "
+             "hand what to do (packaging/README.md, \"Mirrors\").")
+    new = [tag for tag in releases if tag not in ours]
+    for tag in new:
+        run("git", "update-ref", f"refs/tags/{tag}", releases[tag])
+    return new
+
+
 def title_for(name: str, tip: str) -> str:
     if name == "upstream":
         return f"Merge upstream {out('git', 'describe', '--tags', tip)}"
@@ -113,7 +140,10 @@ def main() -> None:
 
     # 1. Fast-forward the mirror.
     refspecs = [f"+refs/heads/{s['branch']}:{fetched}"]
-    run("git", "fetch", "--tags" if s["tags"] else "--no-tags", s["url"], *refspecs)
+    if s["tags"]:
+        refspecs.append(f"+refs/tags/*:{fetched}-tags/*")
+    run("git", "fetch", "--no-tags", s["url"], *refspecs)
+    new_tags = check_tags(f"{fetched}-tags/", s["url"]) if s["tags"] else []
     tip = out("git", "rev-parse", fetched)
     mirror = f"origin/{s['mirror']}"
     if exists(mirror) and not is_ancestor(mirror, tip):
@@ -124,10 +154,10 @@ def main() -> None:
         run("git", "push", "origin", f"{tip}:refs/heads/{s['mirror']}")
     else:
         print(f"{s['mirror']} is already at {tip[:12]}")
-    if s["tags"]:
+    if new_tags:
         # Upstream's release tags, which `git describe` (the pull request's
         # title, and dnsmasq's own version string) needs.
-        run("git", "push", "origin", "--tags")
+        run("git", "push", "origin", *(f"refs/tags/{tag}" for tag in new_tags))
 
     # 2. Already merged?
     packaging = f"origin/{base}"
