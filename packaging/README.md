@@ -65,21 +65,19 @@ upstream now.
 
 ## Versions
 
-`<Debian version>+welland<M>[~deb<R>][~pr<P>]`, from git, by
-`packaging/deb-version.py` (docs/packaging.md, "Versions", Set A):
-`<Debian version>` is the top entry of the committed `debian/changelog`
-(`2.93-3`), `<M>` is `git rev-list --count upstream..HEAD`, `~deb<R>` is
-the suite (13 trixie, 14 forky, none for sid) and `~pr<P>` marks a pull
-request preview. For example `2.93-3+welland296~deb13`.
+`2.93+git<N>.g<sha7>-0+welland<M>[~deb<R>][~pr<P>]`, from git, by
+apt-repo-action's shared `scripts/deb-version.py` (docs/packaging.md,
+"Versions", Set A): `<N>` upstream commits since its release `v2.93`,
+`<sha7>` the upstream commit, `<M>` our commits (`git rev-list --count
+upstream..HEAD`), `~deb<R>` the suite (13 trixie, 14 forky, none for sid)
+and `~pr<P>` a pull request preview. When `upstream` is exactly at a
+release and `debian/` is Debian's for it, the base is Debian's version
+instead (`2.94-1+welland<M>`).
 
-The base only moves when Debian's packaging is merged, not when upstream's
-`master` is: between Debian releases the version keeps Debian's number
-while the source is newer (`dnsmasq --version` gives upstream's own
-`git describe`). `<M>` grows with every commit, so the version still goes
-up with each push.
-
-`packaging/deb-version.py` exists because apt-repo-action's shared version
-script has no Set A form yet; delete it when that has.
+Between releases this sorts above every Debian revision of the last
+release (`2.93-3`, and a later `2.93-4`), so Debian's unpatched package
+doesn't replace ours, and below Debian's next release (`2.94-1`), which
+does, unless upstream's release has been merged here by then.
 
 ## Updating
 
@@ -138,7 +136,8 @@ stands upstream.
 ```sh
 git fetch origin upstream          # the version counts commits since it
 sudo apt-get build-dep ./
-python3 packaging/deb-version.py --suite sid --write-changelog
+python3 <apt-repo-action>/scripts/deb-version.py --suite sid --owner-tag welland \
+    --upstream-branch upstream --upstream-tag-match 'v[0-9]*' --write-changelog
 dpkg-buildpackage -us -uc -b
 git checkout debian/changelog
 ```

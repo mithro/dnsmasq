@@ -5,7 +5,7 @@ name: Debian packages
 # install-tests it, and republishes the signed apt repository on GitHub
 # Pages (https://mith.ro/dnsmasq/<suite>/). A pull request runs the same
 # builds and tests and publishes nothing. Versions come from git
-# (packaging/deb-version.py, run by apt-repo-action's build-deb).
+# (apt-repo-action's scripts/deb-version.py, the Set A form).
 #
 # This follows mithro/apt-repo-action's docs/packaging.md; the differences
 # from its defaults are declared in .github/apt-packaging.toml.
@@ -43,14 +43,17 @@ jobs:
           fetch-depth: 0  # full history: the version counts commits since upstream
 
       # The shared build: debian:<suite>, build deps from debian/control, and
-      # the version from packaging/deb-version.py (Set A, with ~deb<R>, and
-      # ~pr<P> on a pull request). Writes the .debs to built-debs/.
+      # the version from the shared scripts/deb-version.py (Set A, with
+      # ~deb<R>, and ~pr<P> on a pull request). Only v* tags are upstream's
+      # releases: the mirrors bring debian/* ones too. Writes the .debs to
+      # built-debs/.
       - name: Build
         id: build
         uses: mithro/apt-repo-action/build-deb@main
         with:
           suite: ${{ matrix.suite }}
           arch: ${{ matrix.arch }}
+          version-args: --owner-tag welland --upstream-branch upstream --upstream-tag-match v[0-9]*
 
       # Both flavours install into a clean container of the suite, and a zone
       # much larger than one 64 KB message transfers whole over AXFR: the
