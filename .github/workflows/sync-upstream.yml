@@ -20,7 +20,7 @@ on:
 permissions:
   contents: write       # fast-forward the mirrors, push the sync branches
   pull-requests: write  # open or update the merge pull requests
-  actions: write        # start deb.yml on a sync branch
+  actions: write        # start deb.yml on a sync branch, and see if it ran
 
 concurrency:
   group: sync-upstream

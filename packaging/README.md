@@ -88,8 +88,10 @@ does, unless upstream's release has been merged here by then.
 
 **New upstream commits.** `.github/workflows/sync-upstream.yml` runs weekly
 (and on demand): it fast-forwards `upstream` from dnsmasq's repository
-and, if `packaging` doesn't contain it, opens or updates the pull request
-"Merge upstream <describe>" from `sync/upstream`. Its build is a
+and, if `packaging` doesn't contain it, opens the pull request
+"Merge upstream <describe>" from `sync/upstream`. While that is open, later
+runs merge newer commits into it and say so in a comment; they keep what
+you push to `sync/upstream` and what you write in the description. Its build is a
 `workflow_dispatch` run of `deb.yml` on `sync/upstream` (a pull request a
 workflow opens starts no checks). Review it, and merge it with a merge
 commit. If it conflicts (most likely in the AXFR code, or in

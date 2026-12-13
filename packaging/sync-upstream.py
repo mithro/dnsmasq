@@ -20,10 +20,14 @@ For each:
 2. If `packaging` already contains it, stop.
 3. Otherwise bring the sync branch up to date with `packaging`, merge the
    mirror into it with the pull request's title as the commit message, and
-   open or update that pull request. A conflicting merge stops the run with
-   what to do by hand.
+   open that pull request. A conflicting merge stops the run with what to do
+   by hand. If it is already open, somebody may be working on it: commits on
+   the sync branch are kept and merged with, the description is never
+   touched, new upstream commits are announced in a comment, and the title
+   follows them only while it is still one that this script wrote.
 4. Start deb.yml on the sync branch, since a pull request opened with the
-   workflow's own token starts no workflows.
+   workflow's own token starts no workflows, unless it has already been
+   started for that commit.
 
 Never force-pushes: every push here is a fast-forward, or it fails.
 
@@ -43,6 +47,7 @@ SOURCES = {
         "branch": "master",
         "mirror": "upstream",
         "sync": "sync/upstream",
+        "title": r"Merge upstream \S+",  # as title_for() writes it
         "tags": True,
     },
     "debian": {
@@ -50,6 +55,7 @@ SOURCES = {
         "branch": "master",
         "mirror": "dnsmasq-debian/kelley/master",
         "sync": "sync/debian",
+        "title": r"Merge Debian packaging \S+",
         "tags": False,
     },
 }
@@ -139,31 +145,46 @@ def main() -> None:
             run("git", "merge", "--abort", check=False)
             fail(f"{sync} doesn't merge cleanly with {base}: merge {base} "
                  f"into {sync} by hand and push it, or delete {sync} to start it afresh.")
+    merged = False
     if is_ancestor(tip, "HEAD"):
         print(f"{sync} already contains {tip[:12]}")
-    elif run("git", "merge", "--no-ff", "-m", title, tip, check=False).returncode != 0:
+    elif run("git", "merge", "--no-ff", "-m", title, tip, check=False).returncode == 0:
+        merged = True
+    else:
         run("git", "merge", "--abort", check=False)
         fail(f"merging {s['mirror']} ({tip[:12]}) into {base} conflicts. By hand: "
              f"git checkout -B {sync} origin/{base} && git merge --no-ff {tip[:12]} "
              f"-m '{title}', resolve, push {sync}, then run this workflow again.")
     run("git", "push", "origin", f"HEAD:refs/heads/{sync}")
 
-    body = (f"{s['url']} `{s['branch']}` is now at {tip[:12]}, which `{base}` "
-            f"doesn't contain yet. `{s['mirror']}` has been fast-forwarded to it; this merges "
-            f"it.\n\nOpened by `.github/workflows/sync-upstream.yml`. Merge with a merge "
-            f"commit, never squash or rebase (docs/packaging.md in mithro/apt-repo-action). "
-            f"Its build is a `workflow_dispatch` run of `deb.yml` on `{sync}`, since a pull "
-            f"request opened by a workflow starts no checks of its own.\n")
     prs = json.loads(out("gh", "pr", "list", "--head", sync, "--base", base,
-                         "--state", "open", "--json", "number"))
-    if prs:
-        run("gh", "pr", "edit", str(prs[0]["number"]), "--title", title, "--body", body)
-    else:
+                         "--state", "open", "--json", "number,title"))
+    if not prs:
+        body = (f"{s['url']} `{s['branch']}` is at {tip[:12]}, which `{base}` doesn't contain "
+                f"yet. `{s['mirror']}` has been fast-forwarded to it; this merges it.\n\n"
+                f"Opened by `.github/workflows/sync-upstream.yml`. While this is open, later runs "
+                f"merge newer commits into `{sync}` and say so in a comment; they keep commits "
+                f"pushed to `{sync}`, and this description.\n\nMerge with a merge commit, never "
+                f"squash or rebase (docs/packaging.md in mithro/apt-repo-action). Its build is a "
+                f"`workflow_dispatch` run of `deb.yml` on `{sync}`, since a pull request opened by "
+                f"a workflow starts no checks of its own.\n")
         run("gh", "pr", "create", "--head", sync, "--base", base,
             "--title", title, "--body", body)
+    elif merged:
+        pr = prs[0]
+        if pr["title"] != title and re.fullmatch(s["title"], pr["title"]):
+            run("gh", "pr", "edit", str(pr["number"]), "--title", title)
+        run("gh", "pr", "comment", str(pr["number"]), "--body",
+            f"`{s['mirror']}` has moved to {tip[:12]}, now merged into `{sync}`: {title}")
 
-    # 4. Build it: deb.yml publishes only from the default branch.
-    run("gh", "workflow", "run", "deb.yml", "--ref", sync)
+    # 4. Build it, once per commit: deb.yml publishes only from the default branch.
+    head = out("git", "rev-parse", "HEAD")
+    builds = json.loads(out("gh", "run", "list", "--workflow", "deb.yml", "--commit", head,
+                            "--event", "workflow_dispatch", "--json", "databaseId"))
+    if builds:
+        print(f"{sync} ({head[:12]}) has already been built: run {builds[0]['databaseId']}")
+    else:
+        run("gh", "workflow", "run", "deb.yml", "--ref", sync)
 
 
 if __name__ == "__main__":
