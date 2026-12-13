@@ -123,14 +123,25 @@ this one (`packaging/mirror-upstreams.py` has the full mapping):
 
 All their tags are copied as they are (`v*`, `debian/*`, `upstream/*`,
 `archive/*`). The mirrors follow their sources even when a source rewrites
-a branch or moves a tag, so they always match what is published there;
-nothing is deleted when a source deletes something. They never write to
-`packaging`, `upstream`, `sync/*` or our `mithro/*` branches. `upstream`
-is sync-upstream.yml's alone and only fast-forwards, so a rewritten
-upstream `master` shows up as `master` moving while `upstream` doesn't,
-and sync-upstream.yml failing. `dnsmasq-debian/kelley/master` is a
-mirror, so if Debian's packaging repository is ever rewritten, the
-"Merge Debian packaging" pull request is where it shows.
+a branch or moves a tag, and nothing is deleted when a source deletes
+something. Two things stop them, and fail the run:
+
+- *The source rewrote `dnsmasq-debian/kelley/master`*, which is what "Merge
+  Debian packaging" merges. Neither workflow moves it then, whichever runs
+  first. Look at what changed (`git range-diff` or `git diff` between the two
+  commits in the message). To accept it, move the branch by hand, and expect
+  the next "Merge Debian packaging" to conflict, since `packaging` has the
+  old history.
+- *A source has a branch with the name of one that the mirror didn't make*,
+  or that somebody has pushed to since. `refs/mirrored/<branch>` records
+  what the mirror last pushed, and a branch that isn't at its record is left
+  alone. Rename ours; or to give the branch to the mirror,
+  `git push origin origin/<branch>:refs/mirrored/<branch>`.
+
+The mirror never writes to `packaging`, `upstream`, `sync/*` or our
+`mithro/*` branches at all. `upstream` is sync-upstream.yml's alone and only
+fast-forwards, so a rewritten upstream `master` shows up as `master` moving
+while `upstream` doesn't, and sync-upstream.yml failing.
 
 **When a sync fails**, its `report` job opens a draft pull request, "Sync
 upstream is failing" or "Mirror upstreams is failing", assigned to the
