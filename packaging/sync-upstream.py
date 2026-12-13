@@ -187,8 +187,11 @@ def main() -> None:
              f"-m '{title}', resolve, push {sync}, then run this workflow again.")
     run("git", "push", "origin", f"HEAD:refs/heads/{sync}")
 
-    prs = json.loads(out("gh", "pr", "list", "--head", sync, "--base", base,
-                         "--state", "open", "--json", "number,title"))
+    # --head matches the name alone, so also a fork's branch of that name: not ours.
+    prs = [pr for pr in json.loads(out("gh", "pr", "list", "--head", sync, "--base", base,
+                                       "--state", "open", "--limit", "1000",
+                                       "--json", "number,title,isCrossRepository"))
+           if not pr["isCrossRepository"]]
     if not prs:
         body = (f"{s['url']} `{s['branch']}` is at {tip[:12]}, which `{base}` doesn't contain "
                 f"yet. `{s['mirror']}` has been fast-forwarded to it; this merges it.\n\n"

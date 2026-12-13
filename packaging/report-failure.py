@@ -73,8 +73,11 @@ def main() -> None:
     run_url = f"{os.environ['GITHUB_SERVER_URL']}/{repo}/actions/runs/{run_id}"
     branch = f"sync/failed-{workflow.lower().replace(' ', '-')}"
 
-    prs = json.loads(out("gh", "pr", "list", "--repo", repo, "--head", branch, "--state", "open",
-                         "--json", "number"))
+    # --head matches the name alone, so also a fork's branch of that name: not ours.
+    prs = [pr for pr in json.loads(out("gh", "pr", "list", "--repo", repo, "--head", branch,
+                                       "--state", "open", "--limit", "1000",
+                                       "--json", "number,isCrossRepository"))
+           if not pr["isCrossRepository"]]
     if args.result == "success":
         for pr in prs:
             run("gh", "pr", "close", str(pr["number"]), "--repo", repo, "--comment",
