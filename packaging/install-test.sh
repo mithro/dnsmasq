@@ -50,6 +50,10 @@ echo "== dnsmasq, dnsmasq-base, dnsmasq-utils"
 install dnsmasq dnsmasq-base dnsmasq-utils
 dpkg-query -W 'dnsmasq*'
 dnsmasq --version
+if dnsmasq --version | grep -q UNKNOWN; then
+    echo "dnsmasq doesn't know its own version" >&2
+    exit 1
+fi
 
 axfr_test() {
     dir=$(mktemp -d)

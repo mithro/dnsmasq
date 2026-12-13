@@ -8,6 +8,12 @@ export DH_VERBOSE=1
 export DEB_BUILD_MAINT_OPTIONS = hardening=+all
 
 include /usr/share/dpkg/architecture.mk
+include /usr/share/dpkg/pkg-info.mk
+
+# What `dnsmasq --version` says: this package's version. Upstream's
+# bld/get-version asks git, which debhelper's private HOME stops (git then
+# refuses a tree another user owns, as CI's checkout is), and it says UNKNOWN.
+VERSION_ARG = version="-DVERSION='\\\"$(DEB_VERSION)\\\"'"
 
 PREFIX = /usr
 # Upstream does not handle CPPFLAGS, so we add it to CFLAGS here.
@@ -82,12 +88,12 @@ override_dh_auto_install:
 		BUILDDIR=debian/auto-build/dnsmasq-base \
 		DESTDIR=$(CURDIR)/debian/dnsmasq-base \
 		PREFIX=$(PREFIX) CFLAGS="$(CFLAGS)" LDFLAGS="$(LDFLAGS)" \
-		COPTS="$(COPTS)"
+		COPTS="$(COPTS)" $(VERSION_ARG)
 	dh_auto_build -p dnsmasq-base-lua -- install-i18n \
 		BUILDDIR=debian/auto-build/dnsmasq-base-lua \
 		DESTDIR=$(CURDIR)/debian/dnsmasq-base-lua \
 		PREFIX=$(PREFIX) CFLAGS="$(CFLAGS)" LDFLAGS="$(LDFLAGS)" \
-		LUA=lua5.4 COPTS="$(COPTS) -DHAVE_LUASCRIPT"
+		LUA=lua5.4 COPTS="$(COPTS) -DHAVE_LUASCRIPT" $(VERSION_ARG)
 	dh_auto_build -p dnsmasq-utils -D contrib/lease-tools
 
 override_dh_auto_clean:

@@ -54,6 +54,9 @@ where the branch started.
    Our commit reverts that one Debian commit, so all three suites build
    from the same tree. Drop the revert once the oldest suite we build has
    debhelper 14.
+6. **`dnsmasq --version` says the package's version** (`debian/rules`).
+   Upstream's script asks git, which doesn't answer inside debhelper's
+   build, and the binary said `UNKNOWN`.
 
 Debian's own quilt patch (`debian/patches/eliminate-privacy-breaches.patch`)
 is still applied by the build, as Debian applies it.
