@@ -120,6 +120,25 @@ release (`2.93-3`, and a later `2.93-4`), so Debian's unpatched package
 doesn't replace ours, and below Debian's next release (`2.94-1`), which
 does, unless upstream's release has been merged here by then.
 
+**Pin Debian's dnsmasq away on a host that needs our patches.** The version
+alone doesn't keep them installed: whenever Debian releases first, its
+`2.94-1` is an upgrade from our `2.93+git...`, and silently replaces it.
+Nor does merging upstream's 2.94 here before Debian has packaged it: until
+`debian/changelog` is Debian's for 2.94, our version is
+`2.94-0+welland<M>`, which is below `2.94-1` too. In
+`/etc/apt/preferences.d/dnsmasq-welland.pref`:
+
+```
+Package: dnsmasq:any dnsmasq-base:any dnsmasq-base-lua:any dnsmasq-utils:any
+Pin: release o=Debian
+Pin-Priority: -1
+```
+
+With the pin, a Debian security update doesn't arrive either: it has to be
+merged and published here. If it can wait, merge "Merge upstream v2.94"
+together with Debian's packaging of 2.94, so that the version is
+`2.94-1+welland<M>`.
+
 ## Updating
 
 **New upstream commits.** `.github/workflows/sync-upstream.yml` runs weekly
@@ -262,5 +281,5 @@ sudo apt update
 Then `sudo apt install dnsmasq` (or `dnsmasq-base` alone, or
 `dnsmasq-base-lua` for the Lua-scripting build). These versions sort above
 Debian's own for the same Debian release, so `apt upgrade` keeps them
-installed until Debian's version moves past ours: the signal to merge the
-new Debian packaging.
+installed until Debian's version moves past ours. On a host that needs the
+patches, pin Debian's away: see "Versions".
