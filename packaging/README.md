@@ -39,10 +39,11 @@ where the branch started.
 2. **`--dump-config`** (`src/dumpconf.c`, `src/option.c`; the commit "Add
    --dump-config option to dump loaded config and exit", from branch
    `mithro/dump-config`, and two fixes after it). Like `--test`, it reads
-   every configuration file and exits, but first prints the whole resolved
-   configuration in `dnsmasq.conf` syntax, for debugging a configuration
-   split over many files (ten64's is in `/etc/dnsmasq.d/`). The dump reads
-   back with `--test`. Not yet sent upstream.
+   every configuration file and exits, but first prints what it loaded in
+   `dnsmasq.conf` syntax, for debugging a configuration split over many
+   files (ten64's is in `/etc/dnsmasq.d/`). **The dump is partial: never use
+   it as a replacement configuration**; see "What `--dump-config` leaves
+   out" below. Not yet sent upstream.
 3. **Upstream's `debian` submodule and symlink are removed**, so that
    `debian/` is a plain directory at the root (Debian's, merged with its
    history).
@@ -67,6 +68,41 @@ build. Two fixes they carry are upstream since 2.93: the mangled NS answers
 (or crash) with `--auth-sec-servers`, which ten64's `2.92-1+welland2`
 patched, is ca30c826 (the install test's `ns` checks it), and
 `OPT_LOG_ONLY_FAILED` is defined since 8fa68a6e.
+
+### What `--dump-config` leaves out
+
+`dnsmasq --test` accepts the dump, but that only says its syntax is right.
+A dnsmasq started from it would behave differently, without any warning.
+
+Left out completely, dozens of options, among them:
+
+- DHCP: `dhcp-boot`, `dhcp-match`, `dhcp-ignore`, `dhcp-mac`,
+  `dhcp-vendorclass`, `dhcp-userclass`, `tag-if`, `dhcp-relay`,
+  `shared-network`, `pxe-service`, `ra-param`;
+- DNS: `trust-anchor` (so `dnssec` is printed without its keys),
+  `synth-domain`, `filter-A`, `filter-AAAA`, `filter-rr`,
+  `cache-rr`, `alias`, `ignore-address`, `ipset`, `nftset`, `add-mac`,
+  `add-subnet`, `umbrella`, `local-service`;
+- the rest: `enable-dbus`, `enable-ubus`, `log-async`, `tftp-port-range`.
+
+Printed, but changed:
+
+| given | printed | lost |
+|---|---|---|
+| `dhcp-range=set:lan,...`, `dhcp-host=...,set:known,...` | without `set:` | the tags, and with them every option that depends on one |
+| `dhcp-range=::100,::1ff,constructor:eth0,ra-names,64,12h` | `dhcp-range=::,::1ff,12h` | start, interface, mode |
+| `dhcp-host=aa:bb:cc:*:*:*,ignore` | `aa:bb:cc:00:00:00` | the wildcard |
+| `dhcp-host=id:*,10.0.0.7` | `dhcp-host=10.0.0.7` | the client id |
+| `dhcp-hostsdir=/d`, `dhcp-optsdir=/d` | `hostsdir=/d` | read back, the files are hosts files for DNS |
+| `dynamic-host=d.example,0.0.0.8,eth0` | `interface-name=d.example,eth0` | the host part of the address |
+| `pxe-prompt="F8",5` | `dhcp-option=vendor:10,05:46:38` | the option it becomes is not the same one |
+| `domain=lan.example,10.0.0.0/24` | nothing | a domain for one subnet |
+| `server=1.1.1.1@192.0.2.9#1234` | `server=1.1.1.1@192.0.2.9` | the source port |
+| `server=/a.example/#` | `server=/a.example/` | read back, it means `local=`: never forwarded |
+| `auth-soa=2026,hm.example,1200,180,1209600` | `auth-soa=2026,1200,180,1209600` | the hostmaster, and read back, the numbers shift by one |
+| `auth-server=ns.example,192.0.2.1` | `auth-server=ns.example` | the address it listens on |
+| `interface-name=r.example,eth0/4` | `interface-name=r.example,eth0` | IPv4 only |
+| `txt-record=t.example,"v=spf1, ip4:..."` | without the quotes | read back, a comma starts a second string |
 
 ## Versions
 
