@@ -30,3 +30,28 @@ jobs:
 
       - name: Mirror
         run: python3 packaging/mirror-upstreams.py
+
+  # A red scheduled run is easily missed, so a failure also opens a pull
+  # request, which the next success closes: see packaging/report-failure.py.
+  report:
+    needs: mirror
+    if: always()
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write       # push the pull request's branch
+      pull-requests: write
+      actions: read         # which job failed
+      checks: read          # and what it said
+    steps:
+      - name: Check out
+        uses: actions/checkout@v5
+
+      - name: Report
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RESULT: ${{ needs.mirror.result }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          python3 packaging/report-failure.py --result "$RESULT"

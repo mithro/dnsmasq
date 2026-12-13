@@ -127,6 +127,16 @@ and sync-upstream.yml failing. `dnsmasq-debian/kelley/master` is a
 mirror, so if Debian's packaging repository is ever rewritten, the
 "Merge Debian packaging" pull request is where it shows.
 
+**When a sync fails**, its `report` job opens a draft pull request, "Sync
+upstream is failing" or "Mirror upstreams is failing", assigned to the
+repository's owner, with the failed jobs' messages; each further failure is
+a comment on it, and the next success closes it
+(`packaging/report-failure.py`; a pull request, because issues are turned
+off here). A schedule that GitHub has stopped running isn't reported.
+
+To test the sync without touching `packaging`, run it by hand with another
+`base`: `gh workflow run sync-upstream.yml -R mithro/dnsmasq -f base=<branch>`.
+
 **A new patch of ours** is an ordinary commit on a branch, in a pull
 request against `packaging`, with an `Upstream:` trailer saying where it
 stands upstream.
@@ -143,7 +153,15 @@ git checkout debian/changelog
 ```
 
 `packaging/install-test.sh` is the install test CI runs, as root in a clean
-`debian:<suite>` container with the `.deb`s in `/debs`.
+`debian:<suite>` container with the `.deb`s in `/debs`. With `DEBS=apt` it
+installs from the container's apt sources instead, so it shows that the
+patches' tests do fail without them: on Debian's own package,
+`TESTS=axfr` and `TESTS=dump-config` must each fail.
+
+```sh
+docker run --rm -v "$PWD/packaging:/packaging:ro" -e DEBS=apt -e TESTS=axfr \
+    debian:sid sh /packaging/install-test.sh
+```
 
 ## Install
 

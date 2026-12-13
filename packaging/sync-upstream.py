@@ -37,7 +37,6 @@ import re
 import subprocess
 import sys
 
-DEFAULT_BRANCH = "packaging"
 SOURCES = {
     "upstream": {
         "url": "git://thekelleys.org.uk/dnsmasq.git",
@@ -98,7 +97,11 @@ def title_for(name: str, tip: str) -> str:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("source", choices=sorted(SOURCES))
+    ap.add_argument("--base", default="packaging", help="the branch to offer the merge to")
     args = ap.parse_args()
+    base = args.base
+    if not exists(f"origin/{base}"):
+        fail(f"there is no branch {base}")
     s = SOURCES[args.source]
     fetched = f"refs/sync/{args.source}"
 
@@ -121,9 +124,9 @@ def main() -> None:
         run("git", "push", "origin", "--tags")
 
     # 2. Already merged?
-    packaging = f"origin/{DEFAULT_BRANCH}"
+    packaging = f"origin/{base}"
     if is_ancestor(tip, packaging):
-        print(f"{DEFAULT_BRANCH} already contains {s['mirror']} ({tip[:12]}): nothing to merge")
+        print(f"{base} already contains {s['mirror']} ({tip[:12]}): nothing to merge")
         return
 
     # 3. The merge, on the sync branch, and its pull request.
@@ -134,29 +137,29 @@ def main() -> None:
     if not is_ancestor(packaging, "HEAD"):
         if run("git", "merge", "--no-edit", packaging, check=False).returncode != 0:
             run("git", "merge", "--abort", check=False)
-            fail(f"{sync} doesn't merge cleanly with {DEFAULT_BRANCH}: merge {DEFAULT_BRANCH} "
+            fail(f"{sync} doesn't merge cleanly with {base}: merge {base} "
                  f"into {sync} by hand and push it, or delete {sync} to start it afresh.")
     if is_ancestor(tip, "HEAD"):
         print(f"{sync} already contains {tip[:12]}")
     elif run("git", "merge", "--no-ff", "-m", title, tip, check=False).returncode != 0:
         run("git", "merge", "--abort", check=False)
-        fail(f"merging {s['mirror']} ({tip[:12]}) into {DEFAULT_BRANCH} conflicts. By hand: "
-             f"git checkout -B {sync} origin/{DEFAULT_BRANCH} && git merge --no-ff {tip[:12]} "
+        fail(f"merging {s['mirror']} ({tip[:12]}) into {base} conflicts. By hand: "
+             f"git checkout -B {sync} origin/{base} && git merge --no-ff {tip[:12]} "
              f"-m '{title}', resolve, push {sync}, then run this workflow again.")
     run("git", "push", "origin", f"HEAD:refs/heads/{sync}")
 
-    body = (f"{s['url']} `{s['branch']}` is now at {tip[:12]}, which `{DEFAULT_BRANCH}` "
+    body = (f"{s['url']} `{s['branch']}` is now at {tip[:12]}, which `{base}` "
             f"doesn't contain yet. `{s['mirror']}` has been fast-forwarded to it; this merges "
             f"it.\n\nOpened by `.github/workflows/sync-upstream.yml`. Merge with a merge "
             f"commit, never squash or rebase (docs/packaging.md in mithro/apt-repo-action). "
             f"Its build is a `workflow_dispatch` run of `deb.yml` on `{sync}`, since a pull "
             f"request opened by a workflow starts no checks of its own.\n")
-    prs = json.loads(out("gh", "pr", "list", "--head", sync, "--base", DEFAULT_BRANCH,
+    prs = json.loads(out("gh", "pr", "list", "--head", sync, "--base", base,
                          "--state", "open", "--json", "number"))
     if prs:
         run("gh", "pr", "edit", str(prs[0]["number"]), "--title", title, "--body", body)
     else:
-        run("gh", "pr", "create", "--head", sync, "--base", DEFAULT_BRANCH,
+        run("gh", "pr", "create", "--head", sync, "--base", base,
             "--title", title, "--body", body)
 
     # 4. Build it: deb.yml publishes only from the default branch.
