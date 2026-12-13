@@ -2,7 +2,7 @@
 # See https://github.com/mithro/apt-repo-action/blob/main/docs/packaging.md
 
 kind = "A"                  # someone else's code: upstream + our patches on `packaging`
-upstream = "git://thekelleys.org.uk/dnsmasq.git"
+upstream = "https://thekelleys.org.uk/git/dnsmasq.git"
 architectures = "any"       # the default set
 suites = ["trixie", "forky", "sid"]
 

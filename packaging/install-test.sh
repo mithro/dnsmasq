@@ -128,6 +128,10 @@ CONF
         echo "--dump-config printed the defaulted mx-target" >&2
         exit 1
     fi
+    if ! grep -q '^# PARTIAL' "$dir/out.conf"; then
+        echo "--dump-config didn't say that the dump is partial" >&2
+        exit 1
+    fi
     dnsmasq --conf-file="$dir/out.conf" --test
     rm -rf "$dir"
 }

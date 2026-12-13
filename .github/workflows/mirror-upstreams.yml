@@ -2,8 +2,10 @@ name: Mirror upstreams
 
 # Daily: mirror every branch and tag of dnsmasq's own repository and of the
 # Debian packaging repositories (thekelleys.org.uk, salsa, dgit) into this
-# one, following them even when they rewrite history. Our branches are
-# never touched and nothing is deleted. See packaging/mirror-upstreams.py.
+# one, following them even when they rewrite history, except for the Debian
+# packaging that sync-upstream.yml merges: a rewrite of that fails the run.
+# Only branches this made are overwritten, and nothing is deleted. See
+# packaging/mirror-upstreams.py.
 # The branch the build follows, `upstream`, is sync-upstream.yml's, and it
 # only fast-forwards.
 
