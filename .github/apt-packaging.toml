@@ -1,0 +1,10 @@
+# How this repository is packaged, and why it differs from the defaults.
+# See https://github.com/mithro/apt-repo-action/blob/main/docs/packaging.md
+
+kind = "A"                  # someone else's code: upstream + our patches on `packaging`
+upstream = "git://thekelleys.org.uk/dnsmasq.git"
+architectures = "any"       # the default set
+suites = ["trixie", "forky", "sid"]
+
+[exceptions]
+PKG-SUITES = "no raspbian-trixie or raspbian-forky yet: build-deb can build them now, but nobody has asked for them or tested dnsmasq there. 64-bit Raspberry Pi OS uses the Debian arm64 builds."

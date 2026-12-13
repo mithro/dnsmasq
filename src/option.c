@@ -201,6 +201,7 @@ struct myoption {
 #define LOPT_LEASEQUERY    389
 #define LOPT_SPLIT_RELAY   390
 #define LOPT_LOG_MALLOC    391
+#define LOPT_DUMPCONF      392
 
 #ifdef HAVE_GETOPT_LONG
 static const struct option opts[] =  
@@ -403,6 +404,7 @@ static const struct myoption opts[] =
     { "max-tcp-connections", 1, 0, LOPT_MAX_PROCS },
     { "leasequery", 2, 0, LOPT_LEASEQUERY },
     { "log-malloc", 0, 0, LOPT_LOG_MALLOC },
+    { "dump-config", 0, 0, LOPT_DUMPCONF },
     { NULL, 0, 0, 0 }
   };
 
@@ -424,7 +426,7 @@ static struct {
   { 'b', OPT_BOGUSPRIV, NULL, gettext_noop("Fake reverse lookups for RFC1918 private address ranges."), NULL },
   { 'B', ARG_DUP, "<ipaddr>", gettext_noop("Treat ipaddr as NXDOMAIN (defeats Verisign wildcard)."), NULL }, 
   { 'c', ARG_ONE, "<integer>", gettext_noop("Specify the size of the cache in entries (defaults to %s)."), "$" },
-  { 'C', ARG_DUP, "<path>", gettext_noop("Specify configuration file (defaults to %s)."), CONFFILE },
+  { 'C', ARG_DUP, "[<path>]", gettext_noop("Specify configuration file (defaults to %s)."), CONFFILE },
   { 'd', OPT_DEBUG, NULL, gettext_noop("Do NOT fork into the background: run in debug mode."), NULL },
   { 'D', OPT_NODOTS_LOCAL, NULL, gettext_noop("Do NOT forward queries with no domain part."), NULL }, 
   { 'e', OPT_SELFMX, NULL, gettext_noop("Return self-pointing MX records for local hosts."), NULL },
@@ -554,6 +556,7 @@ static struct {
   { LOPT_PXE_PROMT, ARG_DUP, "<prompt>,[<timeout>]", gettext_noop("Prompt to send to PXE clients."), NULL },
   { LOPT_PXE_SERV, ARG_DUP, "<service>", gettext_noop("Boot service for PXE menu."), NULL },
   { LOPT_TEST, 0, NULL, gettext_noop("Check configuration syntax."), NULL },
+  { LOPT_DUMPCONF, 0, NULL, gettext_noop("Dump loaded configuration to stdout and exit."), NULL },
   { LOPT_ADD_MAC, ARG_DUP, "[=base64|text]", gettext_noop("Add requestor's MAC address to forwarded DNS queries."), NULL },
   { LOPT_STRIP_MAC, OPT_STRIP_MAC, NULL, gettext_noop("Strip MAC information from queries."), NULL },
   { LOPT_ADD_SBNET, ARG_ONE, "<v4 pref>[,<v6 pref>]", gettext_noop("Add specified IP subnet to forwarded DNS queries."), NULL },
@@ -5046,7 +5049,7 @@ err:
 	    new->target = target;
 	    new->ttl = ttl;
 
-	    for (arg += arglen+1; *arg && isspace((unsigned char)*arg); arg++);
+	    for (arg += arglen+1; arg != last && (!*arg || isspace((unsigned char)*arg)); arg++);
 	  }
       
 	break;
@@ -5985,8 +5988,8 @@ void read_opts(int argc, char **argv, char *compile_opts)
 {
   size_t argbuf_size = 300;
   char *argbuf = safe_malloc(argbuf_size);
-  int option, testmode = 0;
-  char *arg, *conffile = NULL;
+  int option, testmode = 0, dumpconfmode = 0, conf_read = 0;
+  char *arg;
   
   opterr = 0;
   
@@ -6069,6 +6072,8 @@ void read_opts(int argc, char **argv, char *compile_opts)
       /* command-line only stuff */
       if (option == LOPT_TEST)
 	testmode = 1;
+      else if (option == LOPT_DUMPCONF)
+	dumpconfmode = 1;
       else if (option == 'w')
 	{
 #ifdef HAVE_DHCP
@@ -6095,13 +6100,15 @@ void read_opts(int argc, char **argv, char *compile_opts)
         }
       else if (option == 'C')
 	{
-          if (!conffile)
-	    conffile = opt_string_alloc(arg);
-	  else
+          char *conffile = opt_string_alloc(arg);
+
+	  /* Inhibit /etc/dnsmasq.conf even if no file given */
+	  conf_read = 1;
+
+	  if (conffile)
 	    {
-	      char *extra = opt_string_alloc(arg);
-	      one_file(extra, 0);
-	      free(extra);
+	      one_file(conffile, 0);
+	      free(conffile);
 	    }
 	}
       else
@@ -6117,12 +6124,7 @@ void read_opts(int argc, char **argv, char *compile_opts)
 
   free(argbuf);
 
-  if (conffile)
-    {
-      one_file(conffile, 0);
-      free(conffile);
-    }
-  else
+  if (!conf_read)
     one_file(CONFFILE, LOPT_CONF_OPT);
 
   /* Add TXT records if wanted */
@@ -6350,6 +6352,12 @@ void read_opts(int argc, char **argv, char *compile_opts)
       /* listen only on localhost, emulate --interface=lo --bind-interfaces */
       if_names_add(NULL);
       set_option_bool(OPT_NOWILD);
+    }
+
+  if (dumpconfmode)
+    {
+      dump_config();
+      exit(0);
     }
 
   if (testmode)

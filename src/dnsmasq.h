@@ -1296,6 +1296,7 @@ extern struct daemon {
   int    fd_save;          /*      "        "        */
   pid_t *tcp_pids;
   int *tcp_pipes;
+  char *tcp_type;
   int pipe_to_parent;
   int numrrand;
   struct randfd *randomsocks;
@@ -1355,7 +1356,7 @@ extern struct daemon {
   /* file for packet dumps. */
   int dumpfd;
 #endif
-  int max_procs;
+  int max_procs, dnssec_tcp_slot_reserved;
   uint max_procs_used;
 } *daemon;
 
@@ -1383,6 +1384,7 @@ void cache_end_insert(void);
 void cache_start_insert(void);
 unsigned int cache_remove_uid(const unsigned int uid);
 int cache_recv_insert(time_t now, int fd);
+void pipe_hold_alarm(int hold);
 #ifdef HAVE_DNSSEC
 void cache_update_hwm(void);
 #endif
@@ -1464,6 +1466,8 @@ int private_net6(struct in6_addr *a, int ban_localhost);
 #ifdef HAVE_AUTH
 size_t answer_auth(struct dns_header *header, char *limit, size_t qlen, 
 		   time_t now, union mysockaddr *peer_addr, int local_query);
+int answer_auth_axfr(int fd, struct dns_header *header, size_t qlen,
+		     time_t now, union mysockaddr *peer_addr);
 int in_zone(struct auth_zone *zone, char *name, char **cut);
 #endif
 
@@ -1591,6 +1595,8 @@ int send_from(int fd, int nowild, char *packet, size_t len,
 	       union mysockaddr *to, union all_addr *source,
 	       unsigned int iface);
 void resend_query(void);
+ssize_t server_send(struct server *server, int fd,
+		    const void *header, size_t plen);
 int allocate_rfd(struct randfd_list **fdlp, struct server *serv);
 void free_rfds(struct randfd_list **fdlp);
 int fast_retry(time_t now);
@@ -1960,6 +1966,9 @@ void dump_packet_udp(int mask, void *packet, size_t len, union mysockaddr *src,
 void dump_packet_icmp(int mask, void *packet, size_t len, union mysockaddr *src,
 		      union mysockaddr *dst);
 #endif
+
+/* dumpconf.c */
+void dump_config(void);
 
 /* domain-match.c */
 void build_server_array(void);
