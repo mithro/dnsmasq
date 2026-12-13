@@ -5,10 +5,10 @@ Run by .github/workflows/sync-upstream.yml (apt-repo-action's
 docs/packaging.md, "Workflows"), once for each thing this repository
 follows:
 
-    upstream  git://thekelleys.org.uk/dnsmasq.git master
+    upstream  https://thekelleys.org.uk/git/dnsmasq.git master
               -> branch `upstream`; pull request "Merge upstream <describe>"
                  from `sync/upstream`
-    debian    git://thekelleys.org.uk/dnsmasq-debian.git master (Debian's
+    debian    https://thekelleys.org.uk/git/dnsmasq-debian.git master (Debian's
               packaging: the Vcs-Git Debian's debian/control names)
               -> branch `dnsmasq-debian/kelley/master`; pull request
                  "Merge Debian packaging <version>" from `sync/debian`
@@ -39,14 +39,14 @@ import sys
 
 SOURCES = {
     "upstream": {
-        "url": "git://thekelleys.org.uk/dnsmasq.git",
+        "url": "https://thekelleys.org.uk/git/dnsmasq.git",
         "branch": "master",
         "mirror": "upstream",
         "sync": "sync/upstream",
         "tags": True,
     },
     "debian": {
-        "url": "git://thekelleys.org.uk/dnsmasq-debian.git",
+        "url": "https://thekelleys.org.uk/git/dnsmasq-debian.git",
         "branch": "master",
         "mirror": "dnsmasq-debian/kelley/master",
         "sync": "sync/debian",

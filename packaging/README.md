@@ -17,8 +17,8 @@ this `packaging/` directory and `.github/`.
 
 | | from | at |
 |---|---|---|
-| source | `git://thekelleys.org.uk/dnsmasq.git`, branch `master`, mirrored as `upstream` | a9880c59 (v2.93-30-ga9880c59, committed 2026-09-04) |
-| `debian/` | Debian's packaging, `git://thekelleys.org.uk/dnsmasq-debian.git` branch `master` (the `Vcs-Git` Debian's own `debian/control` names), mirrored as `dnsmasq-debian/kelley/master` and merged in with its history | 5b343f90, Debian 2.93-3 (2026-09-16) |
+| source | `https://thekelleys.org.uk/git/dnsmasq.git`, branch `master`, mirrored as `upstream` | a9880c59 (v2.93-30-ga9880c59, committed 2026-09-04) |
+| `debian/` | Debian's packaging, `https://thekelleys.org.uk/git/dnsmasq-debian.git` branch `master` (the `Vcs-Git` Debian's own `debian/control` names), mirrored as `dnsmasq-debian/kelley/master` and merged in with its history | 5b343f90, Debian 2.93-3 (2026-09-16) |
 
 The current commits are the ones `git log --first-parent packaging` shows
 as "Merge upstream ..." and "Merge Debian packaging ..."; the table says
@@ -116,8 +116,8 @@ this one (`packaging/mirror-upstreams.py` has the full mapping):
 
 | source | branches here |
 |---|---|
-| `git://thekelleys.org.uk/dnsmasq.git` | `master`; `aws`, `rfc7440`, ... (its `refs/remotes/origin/*`); `holly/*` (its `refs/remotes/holly/*`) |
-| `git://thekelleys.org.uk/dnsmasq-debian.git` | `dnsmasq-debian/kelley/*` |
+| `https://thekelleys.org.uk/git/dnsmasq.git` | `master`; `aws`, `rfc7440`, ... (its `refs/remotes/origin/*`); `holly/*` (its `refs/remotes/holly/*`) |
+| `https://thekelleys.org.uk/git/dnsmasq-debian.git` | `dnsmasq-debian/kelley/*` |
 | `https://salsa.debian.org/debian/dnsmasq.git` | `dnsmasq-debian/debian/salsa/*` |
 | `https://git.dgit.debian.org/dnsmasq` | `dnsmasq-debian/debian/dgit/*` |
 

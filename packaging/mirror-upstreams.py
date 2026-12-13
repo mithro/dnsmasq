@@ -9,10 +9,10 @@ upstream, whatever happens to it upstream, not to build from:
 and it only ever fast-forwards.
 
     source                                        branches -> here
-    git://thekelleys.org.uk/dnsmasq.git           refs/heads/<b>          -> <b>
+    https://thekelleys.org.uk/git/dnsmasq.git     refs/heads/<b>          -> <b>
                                                   refs/remotes/origin/<b> -> <b>, unless a head <b> exists
                                                   refs/remotes/<r>/<b>    -> <r>/<b>
-    git://thekelleys.org.uk/dnsmasq-debian.git    refs/heads/<b>          -> dnsmasq-debian/kelley/<b>
+    https://thekelleys.org.uk/git/dnsmasq-debian.git refs/heads/<b>          -> dnsmasq-debian/kelley/<b>
     https://salsa.debian.org/debian/dnsmasq.git   refs/heads/<b>          -> dnsmasq-debian/debian/salsa/<b>
     https://git.dgit.debian.org/dnsmasq           refs/heads/<b>          -> dnsmasq-debian/debian/dgit/<b>
 
@@ -45,8 +45,8 @@ import subprocess
 import sys
 
 SOURCES = [
-    ("thekelleys", "git://thekelleys.org.uk/dnsmasq.git", None),
-    ("kelley", "git://thekelleys.org.uk/dnsmasq-debian.git", "dnsmasq-debian/kelley/"),
+    ("thekelleys", "https://thekelleys.org.uk/git/dnsmasq.git", None),
+    ("kelley", "https://thekelleys.org.uk/git/dnsmasq-debian.git", "dnsmasq-debian/kelley/"),
     ("salsa", "https://salsa.debian.org/debian/dnsmasq.git", "dnsmasq-debian/debian/salsa/"),
     ("dgit", "https://git.dgit.debian.org/dnsmasq", "dnsmasq-debian/debian/dgit/"),
 ]
